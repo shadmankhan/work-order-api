@@ -1,5 +1,6 @@
 import express from 'express';
 import pinoHttp from 'pino-http';
+import { verifyDatabaseConnection } from './db/database';
 import { logger } from './logger';
 
 export function createApp() {
@@ -9,8 +10,14 @@ export function createApp() {
   app.use(express.json());
   app.use(pinoHttp({ logger }));
 
-  app.get('/health', (_req, res) => {
-    res.status(200).json({ status: 'ok' });
+  app.get('/health', async (_req, res) => {
+    try {
+      await verifyDatabaseConnection();
+      res.status(200).json({ status: 'ok' });
+    } catch (error) {
+      logger.error(error, 'Health check failed');
+      res.status(503).json({ status: 'unavailable' });
+    }
   });
 
   return app;
