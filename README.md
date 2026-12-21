@@ -4,10 +4,9 @@ REST API for a small work-order tracking system. Clients can create work orders,
 
 ## Prerequisites
 
-- Node.js 26.15.1 (see `.nvmrc`)
-- npm
-- Docker Desktop or Docker Engine with Compose (recommended)
-- PostgreSQL 16, only if you run the database without Docker
+- Node.js 26.15.1 (see `.nvmrc`). Install from [nodejs.org](https://nodejs.org/) or with `nvm install` in the repo root. npm is included.
+- Docker Desktop or Docker Engine with Compose (recommended): [Get Docker](https://docs.docker.com/get-docker/)
+- PostgreSQL 16, only if you run the database without Docker: [postgresql.org/download](https://www.postgresql.org/download/)
 
 ## Setup
 
