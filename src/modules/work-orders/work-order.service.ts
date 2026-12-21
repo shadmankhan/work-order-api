@@ -111,18 +111,20 @@ export async function changeWorkOrderOwner(
   id: string,
   input: UpdateOwnerBody,
 ): Promise<WorkOrderResponse> {
-  const current = await findWorkOrderById(id);
-  if (!current) {
-    throw new NotFoundError('Work order not found');
-  }
-
-  if (current.owner_id === input.ownerId) {
-    return toWorkOrderResponse(current);
-  }
-
   try {
-    const updated = await updateWorkOrderOwner(id, input.ownerId, new Date());
-    return toWorkOrderResponse(updated);
+    return await db.transaction().execute(async (trx) => {
+      const current = await findWorkOrderByIdForUpdate(id, trx);
+      if (!current) {
+        throw new NotFoundError('Work order not found');
+      }
+
+      if (current.owner_id === input.ownerId) {
+        return toWorkOrderResponse(current);
+      }
+
+      const updated = await updateWorkOrderOwner(id, input.ownerId, new Date(), trx);
+      return toWorkOrderResponse(updated);
+    });
   } catch (error) {
     throw mapPostgresError(error) ?? error;
   }

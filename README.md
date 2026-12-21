@@ -4,8 +4,10 @@ REST API for a small work-order tracking system. Clients can create work orders,
 
 ## Prerequisites
 
-- Node.js 26 (see `.nvmrc`)
-- Docker, or an existing PostgreSQL 16 instance
+- Node.js 26.15.1 (see `.nvmrc`)
+- npm
+- Docker Desktop or Docker Engine with Compose (recommended)
+- PostgreSQL 16, only if you run the database without Docker
 
 ## Setup
 
@@ -16,6 +18,18 @@ npm ci
 npm run db:migrate
 npm run db:seed   # optional sample data
 npm run dev       # http://localhost:3000
+```
+
+Stop PostgreSQL without deleting data:
+
+```bash
+docker compose down
+```
+
+Stop PostgreSQL and delete the persisted database volume. This removes local data:
+
+```bash
+docker compose down -v
 ```
 
 API docs: [http://localhost:3000/api/docs](http://localhost:3000/api/docs)
@@ -36,9 +50,18 @@ CREATE DATABASE work_orders;
 CREATE DATABASE work_orders_test;
 ```
 
+Put the connection strings in `.env`, which the API loads on startup:
+
 ```bash
 DATABASE_URL=postgres://USER:PASSWORD@localhost:5432/work_orders
 TEST_DATABASE_URL=postgres://USER:PASSWORD@localhost:5432/work_orders_test
+```
+
+If you set them in the shell instead, export them so the Node.js process can read them:
+
+```bash
+export DATABASE_URL=postgres://USER:PASSWORD@localhost:5432/work_orders
+export TEST_DATABASE_URL=postgres://USER:PASSWORD@localhost:5432/work_orders_test
 ```
 
 `npm test` migrates the test database automatically. It never uses `DATABASE_URL` when `NODE_ENV=test`.
@@ -97,7 +120,7 @@ Users exist only so a work order owner is a real foreign key. There is no authen
 
 ### `work_order_status_history`
 
-Append-only record of status changes: `work_order_id`, `from_status`, `to_status`, `changed_at`. Written in the same transaction as the status update. A check constraint rejects a row whose from and to statuses are equal. Deleting a work order cascades to its history.
+Audit records of status changes, written in the same transaction as the corresponding work-order status update: `work_order_id`, `from_status`, `to_status`, `changed_at`. A check constraint rejects a row whose from and to statuses are equal. Deleting a work order cascades to its history.
 
 ### Indexes
 
@@ -137,6 +160,8 @@ A status update runs in one transaction:
 5. Commit. Any failure rolls the whole change back.
 
 The row lock means two concurrent updates cannot both pass validation.
+
+Owner assignment uses the same pattern: lock the work order row, then update `owner_id` and `updated_at` in one transaction. If the owner is already set to the requested value, the row is returned unchanged.
 
 ## API
 
@@ -182,7 +207,7 @@ curl -sS -X POST http://localhost:3000/api/work-orders \
   -d '{"title":"Replace HVAC filter","description":"Building B, 3rd floor","priority":"HIGH"}'
 ```
 
-List with filters. Sort order is `createdAt DESC, id DESC`. The `id` tie-breaker keeps pagination stable when timestamps match.
+List with filters. Sort order is `createdAt DESC, id DESC`. The `id` tie-breaker keeps pagination stable when timestamps match. Default `page` is `1`, default `limit` is `20`, and the maximum `limit` is `100`.
 
 ```bash
 curl -sS 'http://localhost:3000/api/work-orders?status=OPEN&priority=HIGH&page=1&limit=10'
