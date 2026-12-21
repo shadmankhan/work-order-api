@@ -133,11 +133,11 @@ Listing is always ordered by `created_at DESC, id DESC`. Each supported filter c
 
 ### Design choices
 
-- UUID primary keys are safe to expose in URLs.
+- UUID primary keys provide non-sequential resource identifiers for use in URLs. They are not an authorization mechanism.
 - PostgreSQL enums keep priority and status values constrained at the database. Adding a value requires a migration.
 - Owner deletion sets `owner_id` to null so work orders are kept.
 - Check constraints, the foreign key, and the unique email index enforce integrity even if a row is written outside the API.
-- Status transition rules live only in application code (`status-machine.ts`). They are business rules, so they have one source of truth. The database enforces referential integrity, uniqueness, value checks, and transactional consistency.
+- Status transition rules live only in application code (`status-machine.ts`). They are business rules, so they have one source of truth. The database enforces referential integrity, uniqueness, and value constraints. The service uses transactions to keep related writes atomic.
 - `updated_at` is set by the repository on status and owner changes.
 
 ## Status transitions
@@ -158,7 +158,7 @@ A status update runs in one transaction:
 4. Insert a history row.
 5. Commit. Any failure rolls the whole change back.
 
-The row lock means two concurrent updates cannot both pass validation.
+The row lock serializes concurrent status updates, ensuring each transition is validated against the latest committed status.
 
 Owner assignment uses the same pattern: lock the work order row, then update `owner_id` and `updated_at` in one transaction. If the owner is already set to the requested value, the row is returned unchanged.
 
@@ -255,7 +255,7 @@ Tests run against PostgreSQL, not mocks. They cover successful requests, validat
 
 ## Assumptions
 
-These are design decisions, not requirements stated by a caller:
+The API uses the following defaults and business rules:
 
 - Priority values are `LOW`, `MEDIUM`, `HIGH`, `CRITICAL`.
 - Status values are `OPEN`, `IN_PROGRESS`, `ON_HOLD`, `COMPLETED`, `CANCELLED`.
@@ -275,6 +275,5 @@ These are design decisions, not requirements stated by a caller:
 - Offset pagination gets slower on deep pages, and inserts can shift later pages. Keyset pagination would avoid that.
 - There is no general update or delete endpoint for work orders.
 - Status history is stored but not exposed by an endpoint.
-- PostgreSQL enums need a migration to add a value.
 - Transition rules are enforced by the API only. A direct SQL update of `work_orders.status` bypasses them and writes no history row.
 - There is no authentication, rate limiting, or multi-tenancy.
