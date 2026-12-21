@@ -1,6 +1,8 @@
 import express from 'express';
 import pinoHttp from 'pino-http';
+import swaggerUi from 'swagger-ui-express';
 import { verifyDatabaseConnection } from './db/database';
+import { buildOpenApiDocument } from './docs/openapi';
 import { errorHandler, notFoundHandler } from './errors/error-handler';
 import { logger } from './logger';
 import { userRouter } from './modules/users/user.routes';
@@ -8,6 +10,7 @@ import { workOrderRouter } from './modules/work-orders/work-order.routes';
 
 export function createApp() {
   const app = express();
+  const openApiDocument = buildOpenApiDocument();
 
   app.disable('x-powered-by');
   app.use(express.json());
@@ -23,6 +26,7 @@ export function createApp() {
     }
   });
 
+  app.use('/api/docs', swaggerUi.serve, swaggerUi.setup(openApiDocument));
   app.use('/api/users', userRouter);
   app.use('/api/work-orders', workOrderRouter);
 
