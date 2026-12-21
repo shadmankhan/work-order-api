@@ -1,7 +1,10 @@
 import express from 'express';
 import pinoHttp from 'pino-http';
 import { verifyDatabaseConnection } from './db/database';
+import { errorHandler, notFoundHandler } from './errors/error-handler';
 import { logger } from './logger';
+import { userRouter } from './modules/users/user.routes';
+import { workOrderRouter } from './modules/work-orders/work-order.routes';
 
 export function createApp() {
   const app = express();
@@ -19,6 +22,12 @@ export function createApp() {
       res.status(503).json({ status: 'unavailable' });
     }
   });
+
+  app.use('/api/users', userRouter);
+  app.use('/api/work-orders', workOrderRouter);
+
+  app.use(notFoundHandler);
+  app.use(errorHandler);
 
   return app;
 }
